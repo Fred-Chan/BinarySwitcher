@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二进制定时器 | Binary Timer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-card: #1a1a25;
+            --text-primary: #e8e8f0;
+            --text-secondary: #8888a0;
+            --accent-cyan: #00d4ff;
+            --accent-magenta: #ff00aa;
+            --accent-green: #00ff88;
+            --accent-yellow: #ffcc00;
+            --accent-red: #ff4466;
+            --glow-cyan: 0 0 20px rgba(0, 212, 255, 0.5);
+            --glow-magenta: 0 0 20px rgba(255, 0, 170, 0.5);
+            --glow-green: 0 0 20px rgba(0, 255, 136, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image:
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 30px 0;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(1.8rem, 5vw, 2.5rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 30px 0;
+            animation: fadeIn 0.8s ease-out 0.2s both;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .tab-btn {
+            font-family: 'Noto Sans SC', sans-serif;
+            padding: 12px 24px;
+            border: 2px solid var(--accent-cyan);
+            background: transparent;
+            color: var(--accent-cyan);
+            font-size: 16px;
+            font-weight: 500;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover {
+            background: rgba(0, 212, 255, 0.1);
+        }
+
+        .tab-btn.active {
+            background: var(--accent-cyan);
+            color: var(--bg-primary);
+            box-shadow: var(--glow-cyan);
+        }
+
+        /* Timer Device */
+        .timer-device {
+            background: linear-gradient(145deg, #2a2a35, #1a1a22);
+            border-radius: 30px;
+            padding: 40px 30px;
+            margin-bottom: 30px;
+            border: 3px solid #333;
+            box-shadow:
+                0 20px 60px rgba(0, 0, 0, 0.5),
+                inset 0 2px 0 rgba(255, 255, 255, 0.1);
+            animation: fadeInUp 0.8s ease-out 0.4s both;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .device-label {
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-bottom: 20px;
+        }
+
+        .timer-display {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .total-time {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(3.5rem, 12vw, 6rem);
+            font-weight: 900;
+            color: var(--accent-cyan);
+            text-shadow: var(--glow-cyan);
+            line-height: 1;
+        }
+
+        .total-time span {
+            font-size: 0.3em;
+            color: var(--text-secondary);
+        }
+
+        /* LED Panel - 1h on left, 8h on right */
+        .led-panel {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 30px 0;
+            padding: 20px;
+            background: #0a0a0f;
+            border-radius: 15px;
+            border: 2px solid #222;
+        }
+
+        .led-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .led {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            border: 3px solid #333;
+            box-shadow: inset 0 5px 15px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .led.on {
+            background: radial-gradient(circle at 30% 30%, #ff6666, #cc0000);
+            box-shadow:
+                inset 0 -5px 15px rgba(0, 0, 0, 0.3),
+                0 0 20px #ff0000,
+                0 0 40px rgba(255, 0, 0, 0.5);
+        }
+
+        .led-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .led-power {
+            font-size: 0.7rem;
+            color: var(--accent-magenta);
+        }
+
+        /* Binary Display */
+        .binary-row {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .binary-bit {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            width: 40px;
+            text-align: center;
+            color: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .binary-bit.on {
+            color: var(--accent-red);
+            text-shadow: 0 0 10px var(--accent-red);
+        }
+
+        /* Main Button */
+        .button-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .main-button {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(145deg, #3a3a45, #25252d);
+            box-shadow:
+                0 10px 30px rgba(0, 0, 0, 0.5),
+                inset 0 2px 0 rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .main-button::before {
+            content: '';
+            position: absolute;
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            background: linear-gradient(145deg, #ff5577, #cc3355);
+            box-shadow:
+                0 5px 20px rgba(255, 68, 102, 0.4),
+                inset 0 -5px 15px rgba(0, 0, 0, 0.3),
+                inset 0 5px 10px rgba(255, 255, 255, 0.2);
+        }
+
+        .main-button:hover::before {
+            background: linear-gradient(145deg, #ff6688, #dd4466);
+        }
+
+        .main-button:active {
+            transform: scale(0.95);
+        }
+
+        .main-button:active::before {
+            box-shadow:
+                0 2px 10px rgba(255, 68, 102, 0.3),
+                inset 0 5px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .button-icon {
+            font-size: 2.5rem;
+            color: white;
+            z-index: 1;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        .button-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .reset-btn {
+            padding: 10px 25px;
+            background: transparent;
+            border: 2px solid var(--text-secondary);
+            color: var(--text-secondary);
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 14px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .reset-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        /* Explanation */
+        .explanation {
+            background: rgba(0, 212, 255, 0.05);
+            border-left: 4px solid var(--accent-cyan);
+            padding: 20px;
+            margin-top: 30px;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .explanation h3 {
+            color: var(--accent-cyan);
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+
+        .explanation p {
+            color: var(--text-secondary);
+            line-height: 1.8;
+            margin-bottom: 10px;
+        }
+
+        .formula {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-yellow);
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255, 204, 0, 0.1);
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1rem;
+        }
+
+        .highlight-box {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--accent-green);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .highlight-box p {
+            color: var(--accent-green);
+            margin: 0;
+        }
+
+        /* Quiz Section */
+        .quiz-section { display: none; }
+        .quiz-section.active { display: block; }
+        .demo-section.active { display: block; }
+        .demo-section { display: none; }
+
+        .quiz-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 30px;
+            border: 1px solid rgba(255, 0, 170, 0.2);
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        .quiz-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+
+        .quiz-progress {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-magenta);
+        }
+
+        .quiz-score {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--accent-green);
+        }
+
+        .quiz-question {
+            font-size: 1.1rem;
+            line-height: 1.8;
+            margin-bottom: 25px;
+            padding: 20px;
+            background: rgba(255, 0, 170, 0.05);
+            border-radius: 12px;
+        }
+
+        .highlight {
+            color: var(--accent-cyan);
+            font-weight: 700;
+        }
+
+        .highlight-target {
+            color: var(--accent-magenta);
+            font-weight: 700;
+        }
+
+        /* Mini Timer Preview */
+        .mini-timer {
+            background: linear-gradient(145deg, #2a2a35, #1a1a22);
+            border-radius: 20px;
+            padding: 25px;
+            margin: 20px 0;
+            border: 2px solid #333;
+        }
+
+        .mini-led-panel {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            padding: 15px;
+            background: #0a0a0f;
+            border-radius: 10px;
+        }
+
+        .mini-led-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .mini-led {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            transition: all 0.3s ease;
+        }
+
+        .mini-led.on {
+            background: radial-gradient(circle at 30% 30%, #ff6666, #cc0000);
+            box-shadow: 0 0 15px #ff0000;
+        }
+
+        .mini-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .current-value {
+            text-align: center;
+            margin-top: 15px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--accent-cyan);
+        }
+
+        .arrow-indicator {
+            text-align: center;
+            font-size: 2rem;
+            color: var(--text-secondary);
+            margin: 15px 0;
+        }
+
+        .target-box {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, rgba(255, 0, 170, 0.1), rgba(0, 212, 255, 0.1));
+            border-radius: 12px;
+            border: 2px dashed var(--accent-magenta);
+        }
+
+        .target-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+
+        .target-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2.5rem;
+            color: var(--accent-magenta);
+            text-shadow: var(--glow-magenta);
+        }
+
+        .answer-input {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+
+        .answer-input input {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 24px;
+            width: 100px;
+            height: 60px;
+            text-align: center;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-cyan);
+            border-radius: 10px;
+            color: var(--accent-cyan);
+            outline: none;
+        }
+
+        .answer-input input:focus {
+            box-shadow: var(--glow-cyan);
+        }
+
+        .submit-btn {
+            font-family: 'Noto Sans SC', sans-serif;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+            border: none;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .submit-btn:hover {
+            transform: scale(1.05);
+            box-shadow: var(--glow-cyan);
+        }
+
+        /* Result Modal */
+        .result-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .result-overlay.show {
+            display: flex;
+        }
+
+        .result-card {
+            background: var(--bg-card);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 550px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: popIn 0.4s ease-out;
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .result-icon {
+            font-size: 4rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .result-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .result-title.correct { color: var(--accent-green); }
+        .result-title.wrong { color: var(--accent-magenta); }
+
+        .result-explanation {
+            background: rgba(0, 212, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .calc-box {
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            text-align: center;
+        }
+
+        .calc-formula {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--accent-yellow);
+        }
+
+        .calc-result {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            color: var(--accent-green);
+            margin-top: 10px;
+        }
+
+        /* Animation Container */
+        .anim-container {
+            background: var(--bg-secondary);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .anim-timer {
+            background: #0a0a0f;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        .anim-led-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .anim-led-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .anim-led {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            transition: all 0.2s ease;
+        }
+
+        .anim-led.on {
+            background: radial-gradient(circle at 30% 30%, #ff6666, #cc0000);
+            box-shadow: 0 0 15px #ff0000;
+        }
+
+        .anim-value {
+            text-align: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            color: var(--accent-cyan);
+            margin-top: 10px;
+        }
+
+        .anim-status {
+            text-align: center;
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-top: 10px;
+        }
+
+        .anim-btn {
+            width: 100%;
+            padding: 12px;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-magenta), var(--accent-cyan));
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .next-btn {
+            width: 100%;
+            padding: 15px;
+            font-family: 'Noto Sans SC', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-cyan));
+            border: none;
+            border-radius: 10px;
+            color: var(--bg-primary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .next-btn:hover {
+            transform: scale(1.02);
+        }
+
+        @media (max-width: 500px) {
+            .container { padding: 15px; }
+            .timer-device { padding: 25px 15px; }
+            .led-panel { gap: 10px; padding: 15px; }
+            .led { width: 35px; height: 35px; }
+            .main-button { width: 100px; height: 100px; }
+            .main-button::before { width: 75px; height: 75px; }
+            .tabs { flex-direction: column; align-items: center; }
+            .tab-btn { width: 200px; }
+            .answer-input { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+
+    <div class="container">
+        <header>
+            <h1>🔢 二进制定时器</h1>
+            <p class="subtitle">探索生活中的二进制魔法</p>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('demo')">💡 演示模式</button>
+            <button class="tab-btn" onclick="switchTab('quiz')">🎯 练习挑战</button>
+        </div>
+
+        <!-- Demo Section -->
+        <div id="demo-section" class="demo-section active">
+            <div class="timer-device">
+                <div class="device-label">家电定时器</div>
+
+                <div class="timer-display">
+                    <div class="total-time"><span id="total-hours">0</span><span> 小时</span></div>
+                </div>
+
+                <!-- LED Panel: 1h, 2h, 4h, 8h from left to right -->
+                <div class="led-panel">
+                    <div class="led-unit">
+                        <div class="led" id="led-1"></div>
+                        <div class="led-label">1h</div>
+                        <div class="led-power">2⁰</div>
+                    </div>
+                    <div class="led-unit">
+                        <div class="led" id="led-2"></div>
+                        <div class="led-label">2h</div>
+                        <div class="led-power">2¹</div>
+                    </div>
+                    <div class="led-unit">
+                        <div class="led" id="led-4"></div>
+                        <div class="led-label">4h</div>
+                        <div class="led-power">2²</div>
+                    </div>
+                    <div class="led-unit">
+                        <div class="led" id="led-8"></div>
+                        <div class="led-label">8h</div>
+                        <div class="led-power">2³</div>
+                    </div>
+                </div>
+
+                <div class="binary-row">
+                    <div class="binary-bit" id="bit-1">0</div>
+                    <div class="binary-bit" id="bit-2">0</div>
+                    <div class="binary-bit" id="bit-4">0</div>
+                    <div class="binary-bit" id="bit-8">0</div>
+                </div>
+
+                <div class="button-area">
+                    <button class="main-button" onclick="pressButton()">
+                        <span class="button-icon">+1</span>
+                    </button>
+                    <div class="button-label">按一次 = +1 小时</div>
+                    <button class="reset-btn" onclick="resetTimer()">重置归零</button>
+                </div>
+            </div>
+
+            <div class="explanation">
+                <h3>💡 工作原理</h3>
+                <p>这个定时器只有<strong>一个按钮</strong>，每按一次增加1小时。4个LED灯用<strong>二进制</strong>显示当前时间：</p>
+                <div class="formula">
+                    总时间 = 1×b₀ + 2×b₁ + 4×b₂ + 8×b₃
+                </div>
+                <p>例如：1h和4h的灯亮 → 1 + 4 = <strong>5小时</strong></p>
+                <p>例如：2h和8h的灯亮 → 2 + 8 = <strong>10小时</strong></p>
+                <div class="highlight-box">
+                    <p>✨ 仅用4个LED灯，就能显示 0~15 共16种不同的时间！超过15后自动归零。</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quiz Section -->
+        <div id="quiz-section" class="quiz-section">
+            <div class="quiz-card">
+                <div class="quiz-header">
+                    <div class="quiz-progress">第 <span id="current-q">1</span> / <span id="total-q">5</span> 题</div>
+                    <div class="quiz-score">得分: <span id="score">0</span></div>
+                </div>
+
+                <div class="quiz-question" id="quiz-question"></div>
+
+                <div class="mini-timer">
+                    <div class="mini-led-panel" id="quiz-leds"></div>
+                    <div class="current-value">当前: <span id="quiz-current">0</span> 小时</div>
+                </div>
+
+                <div class="arrow-indicator">⬇️</div>
+
+                <div class="target-box">
+                    <div class="target-label">目标时间</div>
+                    <div class="target-value" id="target-time">? 小时</div>
+                </div>
+
+                <div class="answer-input">
+                    <input type="number" id="answer-input" min="0" max="15" placeholder="?">
+                    <span style="color: var(--text-secondary); font-size: 1.1rem;">次按键</span>
+                </div>
+
+                <button class="submit-btn" onclick="checkAnswer()">确认答案</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div class="result-overlay" id="result-overlay">
+        <div class="result-card">
+            <div class="result-icon" id="result-icon">✅</div>
+            <div class="result-title" id="result-title">回答正确！</div>
+            <div class="result-explanation" id="result-explanation"></div>
+            <button class="next-btn" id="next-btn" onclick="nextQuestion()">下一题</button>
+        </div>
+    </div>
+
+    <script>
+        // Dark mode
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            document.documentElement.classList.toggle('dark', event.matches);
+        });
+
+        // Demo state
+        let currentTime = 0;
+
+        // Quiz state
+        let quizQuestions = [];
+        let currentQuestionIndex = 0;
+        let score = 0;
+        const TOTAL_QUESTIONS = 5;
+
+        function updateDisplay() {
+            document.getElementById('total-hours').textContent = currentTime;
+
+            const bits = [
+                currentTime & 1,
+                (currentTime >> 1) & 1,
+                (currentTime >> 2) & 1,
+                (currentTime >> 3) & 1
+            ];
+
+            const hours = [1, 2, 4, 8];
+            hours.forEach((h, i) => {
+                const led = document.getElementById(`led-${h}`);
+                const bit = document.getElementById(`bit-${h}`);
+                if (bits[i]) {
+                    led.classList.add('on');
+                    bit.classList.add('on');
+                    bit.textContent = '1';
+                } else {
+                    led.classList.remove('on');
+                    bit.classList.remove('on');
+                    bit.textContent = '0';
+                }
+            });
+        }
+
+        function pressButton() {
+            currentTime = (currentTime + 1) % 16;
+            updateDisplay();
+        }
+
+        function resetTimer() {
+            currentTime = 0;
+            updateDisplay();
+        }
+
+        // Tab switching
+        function switchTab(tab) {
+            const demoSection = document.getElementById('demo-section');
+            const quizSection = document.getElementById('quiz-section');
+            const tabBtns = document.querySelectorAll('.tab-btn');
+
+            tabBtns.forEach(btn => btn.classList.remove('active'));
+
+            if (tab === 'demo') {
+                demoSection.classList.add('active');
+                quizSection.classList.remove('active');
+                tabBtns[0].classList.add('active');
+            } else {
+                demoSection.classList.remove('active');
+                quizSection.classList.add('active');
+                tabBtns[1].classList.add('active');
+                if (quizQuestions.length === 0) {
+                    generateQuestions();
+                    showQuestion();
+                }
+            }
+        }
+
+        // Quiz
+        function generateQuestions() {
+            quizQuestions = [];
+            const usedPairs = new Set();
+
+            while (quizQuestions.length < TOTAL_QUESTIONS) {
+                const current = Math.floor(Math.random() * 16);
+                let target;
+                do {
+                    target = Math.floor(Math.random() * 16);
+                } while (target === current);
+
+                const pairKey = `${current}-${target}`;
+                if (usedPairs.has(pairKey)) continue;
+                usedPairs.add(pairKey);
+
+                // Calculate presses (circular: 0-15 wraps to 0)
+                let presses;
+                if (target >= current) {
+                    presses = target - current;
+                } else {
+                    presses = (16 - current) + target;
+                }
+
+                quizQuestions.push({ current, target, presses });
+            }
+        }
+
+        function showQuestion() {
+            const q = quizQuestions[currentQuestionIndex];
+
+            document.getElementById('current-q').textContent = currentQuestionIndex + 1;
+            document.getElementById('total-q').textContent = TOTAL_QUESTIONS;
+            document.getElementById('score').textContent = score;
+
+            // Describe current state
+            const bits = [q.current & 1, (q.current >> 1) & 1, (q.current >> 2) & 1, (q.current >> 3) & 1];
+            const hours = [1, 2, 4, 8];
+            const onLeds = [];
+            bits.forEach((b, i) => {
+                if (b) onLeds.push(hours[i] + '小时');
+            });
+
+            let stateDesc = onLeds.length > 0
+                ? `<span class="highlight">${onLeds.join('</span> 和 <span class="highlight">')}</span> 的灯亮着`
+                : '所有灯都是<span class="highlight">熄灭</span>的';
+
+            document.getElementById('quiz-question').innerHTML =
+                `现在定时器显示：${stateDesc}（= <span class="highlight">${q.current}</span> 小时）<br><br>
+                我想设定为 <span class="highlight-target">${q.target}</span> 小时，需要按多少次按钮？`;
+
+            // LED preview
+            const ledsHtml = hours.map((h, i) => `
+                <div class="mini-led-unit">
+                    <div class="mini-led ${bits[i] ? 'on' : ''}"></div>
+                    <div class="mini-label">${h}h</div>
+                </div>
+            `).join('');
+            document.getElementById('quiz-leds').innerHTML = ledsHtml;
+            document.getElementById('quiz-current').textContent = q.current;
+            document.getElementById('target-time').textContent = q.target + ' 小时';
+
+            document.getElementById('answer-input').value = '';
+        }
+
+        function checkAnswer() {
+            const userAnswer = parseInt(document.getElementById('answer-input').value);
+            if (isNaN(userAnswer)) return;
+
+            const q = quizQuestions[currentQuestionIndex];
+            const isCorrect = userAnswer === q.presses;
+
+            if (isCorrect) score++;
+
+            showResult(isCorrect, q, userAnswer);
+        }
+
+        function showResult(isCorrect, q, userAnswer) {
+            const overlay = document.getElementById('result-overlay');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const explanation = document.getElementById('result-explanation');
+            const nextBtn = document.getElementById('next-btn');
+
+            icon.textContent = isCorrect ? '🎉' : '💡';
+            title.textContent = isCorrect ? '回答正确！' : '来看看解析~';
+            title.className = `result-title ${isCorrect ? 'correct' : 'wrong'}`;
+
+            let html = '';
+
+            if (!isCorrect) {
+                html += `<p style="margin-bottom:15px; color:var(--text-secondary)">
+                    你的答案是 <strong>${userAnswer}</strong> 次，正确答案是 <strong style="color:var(--accent-green)">${q.presses}</strong> 次。
+                </p>`;
+            }
+
+            html += `
+                <div class="calc-box">
+                    <p style="color:var(--text-secondary); margin-bottom:10px;">计算方式：</p>
+                    ${q.target >= q.current
+                        ? `<div class="calc-formula">${q.target} - ${q.current} = ${q.presses}</div>`
+                        : `<div class="calc-formula">(16 - ${q.current}) + ${q.target} = ${q.presses}</div>
+                           <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:10px;">超过15后归零继续</p>`
+                    }
+                </div>
+
+                <div class="anim-container">
+                    <p style="text-align:center; color:var(--text-secondary); margin-bottom:15px;">🎬 动画演示</p>
+                    <div class="anim-timer">
+                        <div class="anim-led-row" id="anim-leds"></div>
+                        <div class="anim-value" id="anim-value">${q.current}</div>
+                    </div>
+                    <div class="anim-status" id="anim-status">按下"播放"查看过程</div>
+                    <button class="anim-btn" id="play-btn" onclick="playAnimation()">▶ 播放演示</button>
+                </div>
+            `;
+
+            explanation.innerHTML = html;
+
+            // Initialize animation LEDs
+            const hours = [1, 2, 4, 8];
+            const bits = [q.current & 1, (q.current >> 1) & 1, (q.current >> 2) & 1, (q.current >> 3) & 1];
+            document.getElementById('anim-leds').innerHTML = hours.map((h, i) => `
+                <div class="anim-led-unit">
+                    <div class="anim-led ${bits[i] ? 'on' : ''}" id="anim-led-${h}"></div>
+                    <div style="font-size:0.7rem; color:var(--text-secondary)">${h}h</div>
+                </div>
+            `).join('');
+
+            window.animData = { current: q.current, target: q.target, presses: q.presses };
+
+            if (currentQuestionIndex >= TOTAL_QUESTIONS - 1) {
+                nextBtn.textContent = `完成！得分: ${score}/${TOTAL_QUESTIONS}`;
+                nextBtn.onclick = () => {
+                    overlay.classList.remove('show');
+                    resetQuiz();
+                };
+            } else {
+                nextBtn.textContent = '下一题 →';
+                nextBtn.onclick = nextQuestion;
+            }
+
+            overlay.classList.add('show');
+        }
+
+        function playAnimation() {
+            const { current, target, presses } = window.animData;
+            const hours = [1, 2, 4, 8];
+            const valueEl = document.getElementById('anim-value');
+            const statusEl = document.getElementById('anim-status');
+            const playBtn = document.getElementById('play-btn');
+
+            playBtn.disabled = true;
+            let val = current;
+            let count = 0;
+
+            function updateLeds(v) {
+                hours.forEach((h, i) => {
+                    const led = document.getElementById(`anim-led-${h}`);
+                    if ((v >> i) & 1) {
+                        led.classList.add('on');
+                    } else {
+                        led.classList.remove('on');
+                    }
+                });
+            }
+
+            updateLeds(val);
+            valueEl.textContent = val;
+            statusEl.textContent = `起始: ${val} 小时`;
+
+            function step() {
+                if (count >= presses) {
+                    statusEl.innerHTML = `<span style="color:var(--accent-green)">✅ 完成！共按了 ${presses} 次</span>`;
+                    playBtn.disabled = false;
+                    return;
+                }
+
+                val = (val + 1) % 16;
+                count++;
+
+                updateLeds(val);
+                valueEl.textContent = val;
+                statusEl.textContent = `按第 ${count} 次 → ${val} 小时`;
+
+                setTimeout(step, 400);
+            }
+
+            setTimeout(step, 500);
+        }
+
+        function nextQuestion() {
+            document.getElementById('result-overlay').classList.remove('show');
+            currentQuestionIndex++;
+            if (currentQuestionIndex < TOTAL_QUESTIONS) {
+                showQuestion();
+            }
+        }
+
+        function resetQuiz() {
+            currentQuestionIndex = 0;
+            score = 0;
+            quizQuestions = [];
+            generateQuestions();
+            showQuestion();
+        }
+
+        // Initialize
+        updateDisplay();
+    </script>
+</body>
+</html>
